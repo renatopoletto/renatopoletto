@@ -290,9 +290,12 @@ const hx = hcv.getContext('2d');
 let rc = ctx;                                  // contexto usado por rr()
 let W = 0, H = 0, FW = 0, FHH = 0, PXS = 3, DPR = 1, S = 400, cx = 0, hy = 0, CAMH = 300, U = 1;
 let sT = 0, sR = 0, sB = 0, sL = 0;
+var resizeFW = 0, resizeFHH = 0, resizeDPR = 0, gameReady = false;
 function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 2);
   FW = window.innerWidth; FHH = window.innerHeight;
+  if (FW === resizeFW && FHH === resizeFHH && DPR === resizeDPR) return;   // nada mudou: não mexe no canvas (mexer apaga a imagem)
+  resizeFW = FW; resizeFHH = FHH; resizeDPR = DPR;
   PXS = Math.max(1.4, Math.min(FW, FHH) / 270);          // tamanho de cada "pixelão" na tela
   W = Math.ceil(FW / PXS); H = Math.ceil(FHH / PXS);    // o mundo é desenhado nesta resolução baixa
   cv.width = W; cv.height = H; ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -306,6 +309,7 @@ function resize() {
   U = Math.max(0.82, Math.min(1.3, Math.min(FW, FHH) / 400));
   const cs = getComputedStyle(document.getElementById('probe'));
   sT = parseFloat(cs.paddingTop) || 0; sR = parseFloat(cs.paddingRight) || 0; sB = parseFloat(cs.paddingBottom) || 0; sL = parseFloat(cs.paddingLeft) || 0;
+  if (gameReady) { try { render(); } catch (e) {} }        // redesenha na hora: o canvas novo começa vazio
 }
 // paleta de 8 bits: 6 níveis por canal (216 cores, cabe em 1 byte por pixel) com pontilhado ordenado leve
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v / 16 - 0.47) * 16);
@@ -1736,6 +1740,7 @@ function frame(now) {
 }
 
 buildLevel(1);
+gameReady = true;
 showMenu();
 requestAnimationFrame(frame);
 
