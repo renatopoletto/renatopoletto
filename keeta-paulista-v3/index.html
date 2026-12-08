@@ -1924,33 +1924,60 @@ function drawTotem(o, lit) {          // totem com o logo do McDonald's ao lado 
   } else { ctx.fillStyle = '#da291c'; ctx.fillRect(tx - q2 / 2, ty - 70 * ts - q2, q2, q2); arches(tx, ty - 70 * ts - q2 * 0.16, q2 * 0.72, q2 * 0.64); }
 }
 const mupiGlow = [];                 // painéis redesenhados acesos à noite
-function drawMupi(o, lit) {          // painel de mobiliário urbano: moldura escura, face iluminada e pedestal
-  if (o.z - camZ < 70) return;
-  P(o.x * ROAD, 0, o.z); const x = _x, y = _y, s = _s, w = 150 * s, h = 220 * s;
-  if (w < 3 || offX(x)) return;
+function drawAd(b, x0, y0, w, h) {   // arte do painel, desenhada dentro do vidro
+  ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, w, h); ctx.clip();
+  const cxa = x0 + w / 2;
+  if (b === 1) {                     // McDonald's: arcos dourados sobre vermelho
+    const g = ctx.createLinearGradient(x0, y0, x0 + w, y0 + h); g.addColorStop(0, '#e2242b'); g.addColorStop(1, '#c4161c');
+    ctx.fillStyle = g; ctx.fillRect(x0, y0, w, h);
+    const W = w * 0.72, H = h * 0.36, base = y0 + h * 0.62, L = cxa - W / 2, R = cxa + W / 2, mid = base - H * 0.34;
+    ctx.strokeStyle = '#ffc72c'; ctx.lineWidth = Math.max(1, W * 0.12); ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(L, base);
+    ctx.bezierCurveTo(L, base - H * 1.32, cxa, base - H * 1.32, cxa, mid);
+    ctx.bezierCurveTo(cxa, base - H * 1.32, R, base - H * 1.32, R, base); ctx.stroke();
+  } else if (b === 2) {              // Coca-Cola: vermelho, marca na vertical e faixa branca ondulada
+    ctx.fillStyle = '#e71d2c'; ctx.fillRect(x0, y0, w, h);
+    ctx.strokeStyle = '#ffffff'; ctx.lineCap = 'round';
+    ctx.lineWidth = w * 0.1; ctx.beginPath(); ctx.moveTo(x0 + w * 0.86, y0 - 2); ctx.bezierCurveTo(x0 + w * 0.6, y0 + h * 0.35, x0 + w * 1.02, y0 + h * 0.62, x0 + w * 0.74, y0 + h + 2); ctx.stroke();
+    ctx.lineWidth = w * 0.025; ctx.beginPath(); ctx.moveTo(x0 + w * 0.98, y0 - 2); ctx.bezierCurveTo(x0 + w * 0.74, y0 + h * 0.38, x0 + w * 1.12, y0 + h * 0.6, x0 + w * 0.88, y0 + h + 2); ctx.stroke();
+    if (imOk(IM.coke)) {
+      const D = Math.min(h * 0.98, w / 0.42);
+      ctx.save(); ctx.translate(x0 + w * 0.4, y0 + h * 0.5); ctx.rotate(-Math.PI / 2); ctx.drawImage(IM.coke, -D / 2, -D / 2, D, D); ctx.restore();
+    } else { ctx.save(); ctx.translate(x0 + w * 0.4, y0 + h * 0.5); ctx.rotate(-Math.PI / 2); ctx.fillStyle = '#fff'; ctx.font = 'italic 900 ' + w * 0.3 + 'px Georgia,serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Coca-Cola', 0, 0, h * 0.9); ctx.restore(); }
+  } else {                           // Keeta: amarelo em cima, verde embaixo, marca no centro
+    ctx.fillStyle = KEETA_Y; ctx.fillRect(x0, y0, w, h);
+    const ly = y0 + (h - w) * 0.55;
+    ctx.fillStyle = KEETA_G; ctx.fillRect(x0, ly + w * 0.6, w, h);
+    if (imOk(IM.keeta)) ctx.drawImage(IM.keeta, x0, ly, w, w);
+    else { ctx.fillStyle = '#111'; ctx.font = '900 ' + w * 0.3 + 'px Helvetica,Arial,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('keeta', cxa, y0 + h * 0.45, w * 0.9); }
+  }
+  const r = ctx.createLinearGradient(x0, y0, x0 + w, y0 + h * 0.7);   // reflexo no vidro
+  r.addColorStop(0, 'rgba(255,255,255,.16)'); r.addColorStop(0.45, 'rgba(255,255,255,.04)'); r.addColorStop(0.5, 'rgba(255,255,255,0)');
+  ctx.fillStyle = r; ctx.fillRect(x0, y0, w, h);
+  ctx.restore();
+}
+function drawMupi(o, lit) {          // painel de mobiliário urbano: caixa metálica, moldura preta, vidro retroiluminado e base de concreto
+  if (o.z - camZ < 90) return;
+  const xc = o.x * ROAD, z = o.z;
+  P(xc, 0, z); const s0 = _s; if (128 * s0 < 3 || offX(_x)) return;
   if (pal.night && !lit) mupiGlow.push(o);
-  const top = y - 62 * s - h;
-  if (!lit) expoMark(o, ['keeta', 'mcd', 'coke'][o.b], 'painel', x - w / 2, top, x + w / 2, top + h);
+  P(xc - 54, 234, z); const ax = _x, ay = _y, as = _s, aw = 108 * as, ah = 186 * as;
   if (!lit) {
-    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x, y, 60 * s, 14 * s, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = '#15171a'; ctx.fillRect(x - 42 * s, y - 8 * s, 84 * s, 8 * s); ctx.fillRect(x - 8 * s, y - 62 * s, 16 * s, 56 * s);
-    ctx.fillRect(x - w / 2 - 9 * s, top - 9 * s, w + 18 * s, h + 18 * s);
+    expoMark(o, ['keeta', 'mcd', 'coke'][o.b], 'painel', ax, ay, ax + aw, ay + ah);
+    P(xc, 0, z + 12); ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(_x, _y, 95 * _s, 22 * _s, 0, 0, 7); ctx.fill();
+    box(xc, 74, z - 8, z + 34, 0, 32, '#a9adb1', '#7f8388');                     // base de concreto
+    face(xc, 74, z - 8, 0, 32, '#9a9ea2'); face(xc, 74, z - 8, 26, 32, '#b7bbbf');
+    box(xc, 64, z, z + 24, 32, 252, '#d2d5d8', '#8e9297');                       // caixa metálica
+    face(xc, 64, z, 32, 252, '#b9bdc2');
+    face(xc, 64, z, 246, 252, '#dfe2e5'); face(xc, 64, z, 32, 38, '#8d9196');
+    face(xc, 59, z, 40, 242, '#0c0e11');                                       // moldura preta do vidro
+  } else {                            // à noite a arte acende e ilumina o entorno
+    const cxl = ax + aw / 2, cyl = ay + ah / 2, R2 = Math.max(aw, ah) * 0.95;
+    const g = ctx.createRadialGradient(cxl, cyl, 0, cxl, cyl, R2);
+    g.addColorStop(0, o.b === 0 ? 'rgba(255,228,33,.28)' : 'rgba(255,60,50,.26)'); g.addColorStop(1, 'rgba(255,80,60,0)');
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(cxl - R2, cyl - R2, R2 * 2, R2 * 2); ctx.restore();
   }
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const key = ['keeta', 'mcd', 'coke'][o.b], im = IM[key];
-  if (o.b === 0) {                   // Keeta: o logo quadrado na base, amarelo da marca acima
-    ctx.fillStyle = KEETA_Y; ctx.fillRect(x - w / 2, top, w, h);
-    if (imOk(im)) ctx.drawImage(im, x - w / 2, top + h - w, w, w);
-    else { ctx.fillStyle = '#111'; ctx.font = '900 ' + w * 0.33 + 'px Helvetica,Arial,sans-serif'; ctx.fillText('keeta', x, top + h * 0.5, w * 0.92); }
-  } else if (o.b === 1) {            // McDonald's: logo sobre o fundo claro do arquivo
-    ctx.fillStyle = '#fafafa'; ctx.fillRect(x - w / 2, top, w, h);
-    if (imOk(im)) { const ih = w * im.naturalHeight / im.naturalWidth; ctx.drawImage(im, x - w / 2, top + (h - ih) / 2, w, ih); }
-    else arches(x, top + h * 0.62, w * 0.7, h * 0.36);
-  } else {                           // Coca-Cola: disco vermelho sobre o mesmo vermelho
-    ctx.fillStyle = '#e71d2c'; ctx.fillRect(x - w / 2, top, w, h);
-    if (imOk(im)) ctx.drawImage(im, x - w * 0.5, top + (h - w) / 2, w, w);
-    else { ctx.fillStyle = '#fff'; ctx.font = 'italic 900 ' + w * 0.2 + 'px Georgia,serif'; ctx.fillText('Coca-Cola', x, top + h * 0.45, w * 0.92); }
-  }
+  if (aw >= 2) drawAd(o.b, ax, ay, aw, ah);
 }
 function drawLight(o) {
   if (o.z - camZ < 90) return;
