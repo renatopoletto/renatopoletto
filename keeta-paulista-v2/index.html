@@ -317,6 +317,7 @@ let W = 0, H = 0, FW = 0, FHH = 0, PXS = 3, DPR = 1, S = 400, cx = 0, hy = 0, CA
 let sT = 0, sR = 0, sB = 0, sL = 0;
 var resizeFW = 0, resizeFHH = 0, resizeDPR = 0, gameReady = false;
 function resize() {
+  if (!window.innerWidth || !window.innerHeight) return;   // janela momentaneamente sem tamanho: espera o próximo resize
   DPR = Math.min(window.devicePixelRatio || 1, 2);
   FW = window.innerWidth; FHH = window.innerHeight;
   if (FW === resizeFW && FHH === resizeFHH && DPR === resizeDPR) return;   // nada mudou: não mexe no canvas (mexer apaga a imagem)
@@ -547,7 +548,7 @@ function buildLevel(lv) {
   pal = PAL[(lv - 1) % PAL.length];
   finishZ = START + phase.total * 100;
   const finSeg = Math.ceil(finishZ / SEG);
-  nseg = finSeg + DRAW + 200;
+  nseg = finSeg + DRAW + 700;                            // folga para paradas empurradas adiante
   const stopZ = []; { let zb = START; phase.list.forEach(o => { stopZ.push(zb + o.dist * 30, zb + o.dist * 100); zb += o.dist * 100; }); }   // loja a 30% de cada trecho, depois o cliente
   const stopSegs = stopZ.map(z => Math.ceil(z / SEG));
   cw = new Uint8Array(nseg + 2);
@@ -786,7 +787,7 @@ function toast(msg, color) {
   toastEl.classList.remove('show'); void toastEl.offsetWidth; toastEl.classList.add('show');
 }
 function flash() {
-  flashEl.style.transition = 'none'; flashEl.style.opacity = '.38'; void flashEl.offsetWidth;
+  flashEl.style.transition = 'none'; flashEl.style.opacity = '.26'; void flashEl.offsetWidth;
   flashEl.style.transition = 'opacity .45s'; flashEl.style.opacity = '0';
 }
 function goFull() {
@@ -992,6 +993,7 @@ function readInput() {
 
 /* ================= simulação ================= */
 function moveStop(c, z) {            // reposiciona uma parada (loja ou cliente) mais adiante
+  z = Math.min(z, (nseg - DRAW - 20) * SEG);              // nunca além do fim da pista
   const a = segSprites[Math.floor(c.z / SEG)]; if (a) { const i = a.indexOf(c); if (i >= 0) a.splice(i, 1); }
   c.z = z; addSprite(Math.floor(z / SEG), c);
   const j = stops.indexOf(c);
@@ -1037,7 +1039,7 @@ function hurt(dmg, msg, big) {
   bHits++; dHits++; dmg = Math.max(1, Math.round(dmg * (1 - 0.15 * prof.upg.bau)));
   if (wOn) { wOn = false; wHold = 0; wCool = 1.5; stuntT = 0; dmg += 8; msg = 'Caiu do grau! ' + msg; }
   food = Math.max(0, food - dmg); hurtCd = 0.9; shake = big ? 1 : 0.55;
-  toast(msg + '  −' + dmg + '%', '#ff8a8d'); flash(); thud(big ? 0.4 : 0.22);
+  toast(msg + '  −' + dmg + '%', '#ff8a8d'); if (big || dmg >= 10) flash(); thud(big ? 0.4 : 0.22);
   if (navigator.vibrate) { try { navigator.vibrate(big ? 160 : 70); } catch (e) {} }
 }
 function update(dt) {
@@ -1948,6 +1950,7 @@ function drawSpeedo() {
 }
 
 function render() {
+  if (!W || !H) return;
   project();
   drawSky();
   fillBuckets();
@@ -1972,14 +1975,17 @@ function render() {
 
 /* ================= loop ================= */
 let last = performance.now();
+let frameErrs = 0;
 function frame(now) {
-  let dt = (now - last) / 1000; last = now;
-  if (dt > 0.05) dt = 0.05; if (dt < 0) dt = 0;
-  if (state === 'play') { update(dt); if (state === 'play') updateHud(); }
-  else { tAnim += dt; if (state === 'offer') { timeLeft -= dt; const oc = $('oClock'); if (oc) oc.textContent = fmtClock(timeLeft); } }
-  if (segSprites) render();
-  expoTick(dt);
-  requestAnimationFrame(frame);
+  requestAnimationFrame(frame);           // agenda o próximo quadro antes: um erro não para o jogo
+  try {
+    let dt = (now - last) / 1000; last = now;
+    if (dt > 0.05) dt = 0.05; if (dt < 0) dt = 0;
+    if (state === 'play') { update(dt); if (state === 'play') updateHud(); }
+    else { tAnim += dt; if (state === 'offer') { timeLeft -= dt; const oc = $('oClock'); if (oc) oc.textContent = fmtClock(timeLeft); } }
+    if (segSprites) render();
+    expoTick(dt);
+  } catch (e) { if (frameErrs++ < 3) showErr('quadro: ' + (e && e.message)); }
 }
 
 buildLevel(1);

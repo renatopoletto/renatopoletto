@@ -21,9 +21,9 @@
   #hudcv { pointer-events:none; }
   /* visual cinematográfico: tipografia limpa, painéis de vidro escuro, sombras suaves */
   body, button { font-family:"Helvetica Neue",Helvetica,Arial,system-ui,sans-serif; }
-  #hc, #tMoney, #mute, #full, .hb { backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
-  #hc { border-radius:12px !important; border:1px solid rgba(255,255,255,.18) !important; box-shadow:0 8px 24px rgba(0,0,0,.45) !important; background:rgba(10,12,18,.62) !important; }
-  #tMoney, #mute, #full { border-radius:10px !important; background:rgba(10,12,18,.6) !important; box-shadow:0 4px 14px rgba(0,0,0,.4); }
+  #hc, #tMoney, #mute, #full, .hb { backdrop-filter:none; -webkit-backdrop-filter:none; }
+  #hc { border-radius:12px !important; border:1px solid rgba(255,255,255,.18) !important; box-shadow:0 8px 24px rgba(0,0,0,.45) !important; background:rgba(10,12,18,.84) !important; }
+  #tMoney, #mute, #full { border-radius:10px !important; background:rgba(10,12,18,.84) !important; box-shadow:0 4px 14px rgba(0,0,0,.4); }
   .hb { border-radius:6px !important; box-shadow:0 2px 8px rgba(0,0,0,.4); }
   .card { border-radius:18px !important; border:1px solid rgba(255,255,255,.12) !important; background:linear-gradient(180deg,rgba(28,30,38,.96),rgba(14,15,20,.97)) !important; box-shadow:0 24px 60px rgba(0,0,0,.6) !important; }
   .btn { border-radius:12px !important; box-shadow:0 6px 18px rgba(255,209,0,.25); }
@@ -317,7 +317,7 @@ const MAPC = ['#cfe3b4','#f2c7c0','#f6dfae','#c9daf0','#e3d3ee'];
 
 /* ================= canvas / câmera ================= */
 const cv = document.getElementById('game'), hcv = document.getElementById('hudcv');
-const ctx = cv.getContext('2d', { alpha:false, willReadFrequently:true }) || cv.getContext('2d');
+const ctx = cv.getContext('2d', { alpha:false }) || cv.getContext('2d');   // sem leitura de pixels: mantém a aceleração por placa de vídeo
 const hx = hcv.getContext('2d');
 let rc = ctx;                                  // contexto usado por rr()
 let W = 0, H = 0, FW = 0, FHH = 0, PXS = 3, DPR = 1, S = 400, cx = 0, hy = 0, CAMH = 300, U = 1;
@@ -338,6 +338,7 @@ function adaptRes(dt) {               // ajusta a resolução com folga, para n�
 }
           // texturas e horizonte da V3, criados no primeiro resize
 function resize() {
+  if (!window.innerWidth || !window.innerHeight) return;   // janela momentaneamente sem tamanho: espera o próximo resize
   DPR = Math.min(window.devicePixelRatio || 1, 2);
   FW = window.innerWidth; FHH = window.innerHeight;
   if (!rsCur) rsCur = Math.min(DPR, 1.25);
@@ -347,7 +348,7 @@ function resize() {
   PXS = 1 / RS;
   W = Math.ceil(FW * RS); H = Math.ceil(FHH * RS);
   cv.width = W; cv.height = H; ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; makeTextures(); sky2 = [];
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; if (!asphPat) makeTextures();
   hcv.width = Math.round(FW * DPR); hcv.height = Math.round(FHH * DPR); hx.setTransform(DPR, 0, 0, DPR, 0, 0);
   hx.imageSmoothingEnabled = false;
   const land = W > H;
@@ -574,7 +575,7 @@ function buildLevel(lv) {
   pal = PAL[(lv - 1) % PAL.length];
   finishZ = START + phase.total * 100;
   const finSeg = Math.ceil(finishZ / SEG);
-  nseg = finSeg + DRAW + 200;
+  nseg = finSeg + DRAW + 700;                            // folga para paradas empurradas adiante
   const stopZ = []; { let zb = START; phase.list.forEach(o => { stopZ.push(zb + o.dist * 30, zb + o.dist * 100); zb += o.dist * 100; }); }   // loja a 30% de cada trecho, depois o cliente
   const stopSegs = stopZ.map(z => Math.ceil(z / SEG));
   cw = new Uint8Array(nseg + 2);
@@ -814,7 +815,7 @@ function toast(msg, color) {
   toastEl.classList.remove('show'); void toastEl.offsetWidth; toastEl.classList.add('show');
 }
 function flash() {
-  flashEl.style.transition = 'none'; flashEl.style.opacity = '.38'; void flashEl.offsetWidth;
+  flashEl.style.transition = 'none'; flashEl.style.opacity = '.26'; void flashEl.offsetWidth;
   flashEl.style.transition = 'opacity .45s'; flashEl.style.opacity = '0';
 }
 function goFull() {
@@ -1021,6 +1022,7 @@ function readInput() {
 
 /* ================= simulação ================= */
 function moveStop(c, z) {            // reposiciona uma parada (loja ou cliente) mais adiante
+  z = Math.min(z, (nseg - DRAW - 20) * SEG);              // nunca além do fim da pista
   const a = segSprites[Math.floor(c.z / SEG)]; if (a) { const i = a.indexOf(c); if (i >= 0) a.splice(i, 1); }
   c.z = z; addSprite(Math.floor(z / SEG), c);
   if (c.bc) { const b2 = segSprites[Math.floor(c.bc.z / SEG)]; if (b2) { const i2 = b2.indexOf(c.bc); if (i2 >= 0) b2.splice(i2, 1); } c.bc.z = z - BC_BACK; addSprite(Math.floor(c.bc.z / SEG), c.bc); }
@@ -1067,7 +1069,7 @@ function hurt(dmg, msg, big) {
   bHits++; dHits++; dmg = Math.max(1, Math.round(dmg * (1 - 0.15 * prof.upg.bau)));
   if (wOn) { wOn = false; wHold = 0; wCool = 1.5; stuntT = 0; dmg += 8; msg = 'Caiu do grau! ' + msg; }
   food = Math.max(0, food - dmg); hurtCd = 0.9; shake = big ? 1 : 0.55;
-  toast(msg + '  −' + dmg + '%', '#ff8a8d'); flash(); thud(big ? 0.4 : 0.22);
+  toast(msg + '  −' + dmg + '%', '#ff8a8d'); if (big || dmg >= 10) flash(); thud(big ? 0.4 : 0.22);
   if (navigator.vibrate) { try { navigator.vibrate(big ? 160 : 70); } catch (e) {} }
 }
 function update(dt) {
@@ -2107,6 +2109,7 @@ function grade() {                   // correção de cor, brilho do sol, vinhet
   }
 }
 function render() {
+  if (!W || !H) return;
   project();
   drawSky();
   fillBuckets();
@@ -2131,15 +2134,18 @@ function render() {
 
 /* ================= loop ================= */
 let last = performance.now();
+let frameErrs = 0;
 function frame(now) {
-  let dt = (now - last) / 1000; last = now;
-  if (dt > 0.05) dt = 0.05; if (dt < 0) dt = 0;
-  if (state === 'play') { update(dt); if (state === 'play') updateHud(); }
-  else { tAnim += dt; if (state === 'offer') { timeLeft -= dt; const oc = $('oClock'); if (oc) oc.textContent = fmtClock(timeLeft); } }
-  adaptRes(dt);                          // antes do desenho, para o quadro exibido nunca sair vazio
-  if (segSprites) render();
-  expoTick(dt);
-  requestAnimationFrame(frame);
+  requestAnimationFrame(frame);           // agenda o próximo quadro antes: um erro não para o jogo
+  try {
+    let dt = (now - last) / 1000; last = now;
+    if (dt > 0.05) dt = 0.05; if (dt < 0) dt = 0;
+    if (state === 'play') { update(dt); if (state === 'play') updateHud(); }
+    else { tAnim += dt; if (state === 'offer') { timeLeft -= dt; const oc = $('oClock'); if (oc) oc.textContent = fmtClock(timeLeft); } }
+    adaptRes(dt);                          // antes do desenho, para o quadro exibido nunca sair vazio
+    if (segSprites) render();
+    expoTick(dt);
+  } catch (e) { if (frameErrs++ < 3) showErr('quadro: ' + (e && e.message)); }
 }
 
 buildLevel(1);
