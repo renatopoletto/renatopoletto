@@ -1216,10 +1216,14 @@ function updateHud() {
   const ns = nextStop(), left = Math.max(0, ns.z - pos) / 100, near = left < 130, loja = ns.kind === 'loja';
   const lbl = left >= 1000 ? (left / 1000).toFixed(2).replace('.', ',') + ' km' : Math.ceil(left) + ' m';
   const PL = lights[pli], ld = PL ? (PL.z - pos - BIKE_LEN) / 100 : 9999, lst = PL ? lightState(PL).st : 'g';
-  const sig = ld > 0 && ld < 90 && lst !== 'g' && ld < left;    // o sinal fechado vem antes do aviso de parada
-  const sg = $('sig'), sgOn = ld > -3 && ld < 140;
-  sg.className = sgOn ? 'on ' + lst : '';
-  if (sgOn) setTxt('sigT', lst === 'r' ? 'PARE' : lst === 'y' ? 'ATENÇÃO' : 'SIGA');
+  // o aviso de semáforo só aparece quando há sinal fechado (ou fechando) perto o bastante para exigir a parada
+  const sigNear = 20 + (M.v / 1667) * 25;                     // 45 m de moto, ~30 m de bicicleta
+  const stopNeed = speed * speed / 3400 / 100;                   // distância de frenagem atual (m)
+  const mustStop = !!PL && ld > -3 && ld < sigNear && (lst === 'r' || (lst === 'y' && ld > stopNeed + 2));
+  const sig = mustStop && ld > 0 && ld < left;                   // o sinal fechado vem antes do aviso de parada
+  const sg = $('sig');
+  sg.className = mustStop ? 'on ' + lst : '';
+  if (mustStop) setTxt('sigT', lst === 'r' ? 'PARE' : 'ATENÇÃO');
   setTxt('tDist', sig ? (lst === 'r' ? '🔴 SINAL VERMELHO A ' : '🟡 SINAL AMARELO A ') + Math.ceil(ld) + ' m' : (near ? (loja ? 'PARE NA LOJA: ' : 'PARE NO CLIENTE: ') : (loja ? 'LOJA A ' : 'CLIENTE A ')) + lbl);
   $('hc').classList.toggle('stop', near || sig);
   setTxt('tDest', (phase.list.length > 1 ? 'Entrega ' + (oi + 1) + '/' + phase.list.length + ' · ' : '') + (loja ? 'RETIRAR · ' + order.rest : 'ENTREGAR · ' + order.dest));
