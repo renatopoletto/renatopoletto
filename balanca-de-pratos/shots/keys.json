@@ -1,0 +1,1 @@
+[["wait",800],["key","End"],["wait",2500],["eval","document.querySelector('[data-readout]').textContent"],["shot","shots/k-end.png"],["key","Home"],["wait",2500],["eval","document.querySelector('[data-readout]').textContent"],["shot","shots/k-home.png"],["eval","(()=>{const t=document.querySelector('[data-part=\"far-pan\"]').getAttribute('transform');return 'far-pan '+t})()"]]
